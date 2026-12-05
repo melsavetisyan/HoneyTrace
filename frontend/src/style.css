@@ -9,7 +9,7 @@ body {
 }
 
 main {
-  max-width: 32rem;
+  max-width: 68rem;
   margin: 0 auto;
   padding: clamp(2rem, 10vh, 6rem) 1.25rem;
 }
@@ -25,6 +25,10 @@ section {
   background: #fff;
   border: 1px solid #cbd8ce;
   border-radius: 1rem;
+}
+
+section + section {
+  margin-top: 1rem;
 }
 
 h2 {
@@ -81,4 +85,29 @@ button:focus-visible {
 button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.65rem 0.8rem 0.65rem 0;
+  border-bottom: 1px solid #dce5df;
+  white-space: nowrap;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-top: 1rem;
 }

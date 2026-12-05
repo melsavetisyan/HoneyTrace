@@ -15,7 +15,7 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
   app.enableShutdownHooks();
-  await app.listen(port, '127.0.0.1');
+  await app.listen(port, process.env.BACKEND_HOST ?? '127.0.0.1');
 }
 
 void bootstrap();

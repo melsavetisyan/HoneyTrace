@@ -16,6 +16,33 @@ services:
       retries: 15
     mem_limit: 256m
 
+  backend:
+    profiles: [events]
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      BACKEND_HOST: 0.0.0.0
+      BACKEND_PORT: "3000"
+      COWRIE_LOG_DIR: /cowrie-logs
+      COWRIE_SENSOR_ID: ${COWRIE_SENSOR_ID:-cowrie-local}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
+    volumes:
+      - cowrie-logs:/cowrie-logs:ro
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => process.exitCode = 1)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
   cowrie:
     image: cowrie/cowrie:3.1.10@sha256:bb427704a27b1c18f5988292db9473944aa5d4055b749125702d569f352ea299
     profiles: [cowrie]
