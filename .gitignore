@@ -16,10 +16,13 @@ secrets.json
 *.pfx
 id_rsa
 id_ed25519
+ssh_host_*_key
 htpasswd
 .htpasswd
+/sensors/cowrie/**/userdb.txt
 
 # Журналы атак и данные сенсоров
+/sensors/cowrie/var/
 logs/
 attack-logs/
 cowrie-logs/

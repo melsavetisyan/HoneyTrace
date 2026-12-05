@@ -37,7 +37,7 @@ nvm use
 npm --prefix frontend run dev
 ```
 
-Откройте [HoneyTrace](http://127.0.0.1:5173). Страница показывает состояние backend и PostgreSQL и позволяет повторить проверку. Backend, Vite и порт PostgreSQL доступны через loopback. Cowrie на этом этапе не устанавливается.
+Откройте [HoneyTrace](http://127.0.0.1:5173). Страница показывает состояние backend и PostgreSQL и позволяет повторить проверку. Backend, Vite и порт PostgreSQL доступны через loopback. Cowrie запускается отдельно и для работы приложения не требуется.
 
 ```sh
 curl -i http://127.0.0.1:3000/api/health
@@ -54,7 +54,48 @@ npm --prefix frontend run build
 
 Для запуска собранного приложения используйте `npm --prefix backend start` и `npm --prefix frontend run preview` вместо dev-команд. Предпросмотр доступен на порту 4173.
 
-Для остановки завершите оба процесса через Ctrl+C и выполните `docker compose down`. Данные сохранятся в томе PostgreSQL.
+Для остановки приложения завершите оба процесса через Ctrl+C и выполните `docker compose stop postgres`. Данные сохранятся в томе PostgreSQL.
+
+## Локальная лаборатория Cowrie
+
+На Apple Silicon используется официальный образ Cowrie 3.1.10 с вариантом `linux/arm64`. Сенсор работает в режиме эмуляции SSH в отдельной внутренней сети без внешнего маршрута. TCP-прокси HAProxy публикует только `127.0.0.1:2222` и направляет подключения к Cowrie. Telnet и SSH-перенаправление отключены. Docker Engine должен быть версии 28 или новее. См. [установку Cowrie через Docker](https://docs.cowrie.org/en/stable/docker/README.html) и [документацию о публикации портов Docker](https://docs.docker.com/engine/network/port-publishing/).
+
+Из корня репозитория запустите сенсор и локальный вход:
+
+```sh
+cp -n .env.example .env
+docker compose up -d --wait cowrie-ssh
+docker compose --profile cowrie ps cowrie cowrie-ssh
+docker compose port cowrie-ssh 2222
+```
+
+Для появления тестового события выполните одну попытку входа с вымышленным паролем. При входе Cowrie запишет `cowrie.login.success`, при отказе — `cowrie.login.failed`. Если появится приглашение эмулированной оболочки, завершите сеанс через Ctrl+D. Поле `src_ip` в этой схеме содержит адрес TCP-прокси внутри лаборатории.
+
+```sh
+ssh -F /dev/null -p 2222 -o PreferredAuthentications=password \
+  -o NumberOfPasswordPrompts=1 -o StrictHostKeyChecking=no \
+  -o UserKnownHostsFile=/dev/null -o GlobalKnownHostsFile=/dev/null \
+  ht011-synthetic@127.0.0.1
+```
+
+Cowrie пишет по одному JSON-объекту на строку в `cowrie.json` в именованном томе `cowrie-logs`. Для будущего сборщика монтируйте этот том с флагом `readonly`. Следующая команда проверяет чтение без доступа к сети и выводит только идентификаторы последних событий:
+
+```sh
+sensor_id=$(docker compose ps -aq cowrie)
+sensor_image=$(docker inspect --format '{{.Image}}' "$sensor_id")
+log_volume=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/cowrie/cowrie-git/var/log/cowrie"}}{{.Name}}{{end}}{{end}}' "$sensor_id")
+docker run --rm --network none \
+  --mount "type=volume,source=$log_volume,target=/logs,readonly" \
+  "$sensor_image" -c 'import json; from collections import deque; print(*(json.loads(line)["eventid"] for line in deque(open("/logs/cowrie.json"), maxlen=5)), sep="\n")'
+```
+
+Остановите только лабораторию, сохранив журнал и состояние PostgreSQL:
+
+```sh
+docker compose --profile cowrie stop cowrie-ssh cowrie
+```
+
+В журнале могут быть IP-адреса и введённые пароли. Храните его в локальном томе. Git можно использовать для обезличенных примеров.
 
 ## Документация
 

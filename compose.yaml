@@ -16,5 +16,60 @@ services:
       retries: 15
     mem_limit: 256m
 
+  cowrie:
+    image: cowrie/cowrie:3.1.10@sha256:bb427704a27b1c18f5988292db9473944aa5d4055b749125702d569f352ea299
+    profiles: [cowrie]
+    environment:
+      COWRIE_HONEYPOT_BACKEND: shell
+      COWRIE_SSH_ENABLED: "yes"
+      COWRIE_SSH_FORWARDING: "no"
+      COWRIE_TELNET_ENABLED: "no"
+      COWRIE_OUTPUT_JSONLOG_ENABLED: "yes"
+    networks: [cowrie-lab]
+    dns: [127.0.0.1]
+    volumes:
+      - cowrie-logs:/cowrie/cowrie-git/var/log/cowrie
+    user: "999:999"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 192m
+    healthcheck:
+      # Inspect the listener without generating artificial SSH sessions.
+      test:
+        - CMD
+        - /cowrie/cowrie-env/bin/python3
+        - -c
+        - "import sys; rows = [line.split() for line in open('/proc/net/tcp').readlines()[1:]]; sys.exit(not any(row[1].endswith(':08AE') and row[3] == '0A' for row in rows))"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  cowrie-ssh:
+    image: haproxy:3.2.28-alpine@sha256:6e68cf7542cc9e23f052ce6bf95af9d3373685fe1f766caa58a6620188f34099
+    profiles: [cowrie]
+    depends_on:
+      cowrie:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:2222:2222"
+    networks: [cowrie-ingress, cowrie-lab]
+    volumes:
+      - ./sensors/cowrie/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 32m
+
 volumes:
   postgres-data:
+  cowrie-logs:
+
+networks:
+  cowrie-ingress:
+  cowrie-lab:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
