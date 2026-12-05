@@ -156,6 +156,9 @@ td code, .detail-panel code, .timeline code { font-family: ui-monospace, "SFMono
   .chart-card { min-height: 210px; }
   .detail-panel { order: -1; }
 }
+@media (max-width: 520px) {
+  .filters label:has(input[type="datetime-local"]) { flex-basis: 100%; max-width: none; }
+}
 @media (max-width: 390px) {
   .metric-grid { gap: 8px; }
   .metric { padding: 10px; }
