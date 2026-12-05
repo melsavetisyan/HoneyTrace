@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { FeedPagination } from './FeedPagination';
+import { usePaginatedFeed } from './usePaginatedFeed';
 
 interface EventRow {
   id: string;
@@ -11,49 +12,10 @@ interface EventRow {
   sessionId: string | null;
 }
 
-interface EventPage {
-  items: EventRow[];
-  page: number;
-  hasNext: boolean;
-}
-
 const formatDate = new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium' });
 
 export function EventsTable() {
-  const [page, setPage] = useState(1);
-  const [result, setResult] = useState<EventPage>();
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    async function refresh() {
-      try {
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]);
-        const response = await fetch(`/api/events?page=${page}&limit=25`, { signal, cache: 'no-store' });
-        if (!response.ok) throw new Error('Events request failed');
-        const data: EventPage = await response.json();
-        if (!controller.signal.aborted) {
-          setResult(data);
-          setError(false);
-        }
-      } catch {
-        if (!controller.signal.aborted) setError(true);
-      } finally {
-        if (!controller.signal.aborted) timer = setTimeout(refresh, 5000);
-      }
-    }
-
-    setError(false);
-    void refresh();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [page]);
-
-  const current = result?.page === page ? result : undefined;
+  const { page, setPage, current, error } = usePaginatedFeed<EventRow>('/api/events');
 
   return (
     <section aria-labelledby="events-title">
@@ -89,11 +51,7 @@ export function EventsTable() {
           </table>
         </div>
       )}
-      <nav className="pagination" aria-label="Страницы событий">
-        <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>Назад</button>
-        <span>Страница {page}</span>
-        <button type="button" disabled={!current?.hasNext || page === 10000} onClick={() => setPage(page + 1)}>Далее</button>
-      </nav>
+      <FeedPagination label="Страницы событий" page={page} hasNext={current?.hasNext} onPage={setPage} />
     </section>
   );
 }

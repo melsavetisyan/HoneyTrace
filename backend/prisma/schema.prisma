@@ -20,9 +20,11 @@ model Event {
   receivedAt      DateTime @default(now()) @db.Timestamptz(3)
   details         Json
   sourceRecordId  String   @db.VarChar(80)
+  incidentLinks   IncidentEvent[]
 
   @@unique([sensorId, sourceRecordId])
   @@index([occurredAt, id])
+  @@index([eventType, sensorId])
 }
 
 model CowrieCheckpoint {
@@ -31,4 +33,51 @@ model CowrieCheckpoint {
   position BigInt @default(0)
 
   @@id([sensorId, fileId])
+}
+
+enum IncidentSeverity {
+  MEDIUM
+  HIGH
+}
+
+enum IncidentType {
+  SSH_BRUTE_FORCE
+  LOGIN_AFTER_FAILURES
+  POST_LOGIN_ACTIVITY
+}
+
+model Incident {
+  id           String           @id @default(uuid()) @db.Uuid
+  ruleId       String           @db.VarChar(4)
+  type         IncidentType
+  severity     IncidentSeverity
+  sensorId     String           @db.VarChar(64)
+  sourceIp     String           @db.VarChar(45)
+  sessionId    String?          @db.VarChar(12)
+  firstSeenAt  DateTime         @db.Timestamptz(3)
+  lastSeenAt   DateTime         @db.Timestamptz(3)
+  eventCount   Int
+  description  String
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
+  detectionKey String           @db.VarChar(64)
+  evidence     IncidentEvent[]
+
+  @@unique([sensorId, detectionKey])
+  @@index([lastSeenAt, id])
+}
+
+model IncidentEvent {
+  incidentId String   @db.Uuid
+  eventId    String   @db.Uuid
+  incident   Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  event      Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([incidentId, eventId])
+  @@index([eventId])
+}
+
+model DetectionCheckpoint {
+  sensorId   String @id @db.VarChar(64)
+  eventCount Int
 }

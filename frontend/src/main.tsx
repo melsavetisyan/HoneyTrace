@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EventsTable } from './EventsTable';
+import { IncidentsTable } from './IncidentsTable';
 import './style.css';
 
 const statuses = {
@@ -61,6 +62,7 @@ function App() {
         </button>
       </section>
       <EventsTable />
+      <IncidentsTable />
     </main>
   );
 }

@@ -104,6 +104,11 @@ td {
   white-space: nowrap;
 }
 
+.incident-description {
+  min-width: 15rem;
+  white-space: normal;
+}
+
 .pagination {
   display: flex;
   flex-wrap: wrap;
