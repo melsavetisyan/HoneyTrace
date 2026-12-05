@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { setTimeout as delay } from 'node:timers/promises';
 import { PrismaService } from '../prisma.service';
 import { detectIncidents, detectionEventTypes } from './rules';
+
+const MAX_TRANSACTION_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 50;
 
 @Injectable()
 export class DetectionService {
@@ -25,6 +29,21 @@ export class DetectionService {
   }
 
   private async processSensor(sensorId: string): Promise<void> {
+    for (let attempt = 1; attempt <= MAX_TRANSACTION_ATTEMPTS; attempt++) {
+      try {
+        await this.reconcileSensor(sensorId);
+        return;
+      } catch (error) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError) ||
+            error.code !== 'P2034' || attempt >= MAX_TRANSACTION_ATTEMPTS) {
+          throw error;
+        }
+        await delay(RETRY_DELAY_MS * attempt);
+      }
+    }
+  }
+
+  private async reconcileSensor(sensorId: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       const events = await tx.event.findMany({
         where: { sensorId, eventType: { in: detectionEventTypes } },

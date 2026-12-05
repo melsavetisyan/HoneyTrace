@@ -110,16 +110,33 @@ test('collector, detection worker, PostgreSQL and REST survive late events, repl
   assert.equal((await request('/incidents?limit=101')).status, 400);
   assert.equal((await request('/incidents/' + randomUUID())).status, 404);
 
+  const originalR001 = all.find(({ ruleId }) => ruleId === 'R001');
+  await appendFile(file, failed(-1000));
+  const expanded = await waitFor(async () => {
+    const items = await list();
+    return items.find(({ ruleId }) => ruleId === 'R001')?.eventCount === 6 && items;
+  });
+  const replacement = expanded.find(({ ruleId }) => ruleId === 'R001');
+  assert.equal(expanded.length, 3);
+  assert.notEqual(replacement.id, originalR001.id);
+  assert.equal(replacement.firstSeenAt, new Date(start - 1000).toISOString());
+  assert.equal(replacement.lastSeenAt, originalR001.lastSeenAt);
+  assert.equal((await request('/incidents/' + originalR001.id)).status, 404);
+  const replacementDetail = await data('/incidents/' + replacement.id);
+  assert.equal(replacementDetail.events.length, 6);
+  assert.equal(replacementDetail.events[0].occurredAt, replacement.firstSeenAt);
+  assert.equal(expanded.find(({ ruleId }) => ruleId === 'R002').id, r002.id);
+
   const detection = new DetectionService(database);
   await detection.process(true);
   await detection.process(true);
-  assert.deepEqual(await list(), all);
+  assert.deepEqual(await list(), expanded);
 
   await app.close();
   app = undefined;
   base = await startApp();
   await waitFor(async () => (await data('/health')).status === 'ok');
-  assert.deepEqual(await list(), all);
+  assert.deepEqual(await list(), expanded);
   assert.equal(await database.incident.count(), 3);
-  assert.equal(await database.incidentEvent.count(), 13);
+  assert.equal(await database.incidentEvent.count(), 15);
 });
