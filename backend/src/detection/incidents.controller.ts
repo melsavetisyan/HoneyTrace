@@ -25,11 +25,20 @@ export class IncidentsController {
   async list(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
+    @Query('severity') severity: unknown,
+    @Query('rule') rule: unknown,
   ) {
     if (page < 1 || page > 10000 || limit < 1 || limit > 100) {
       throw new BadRequestException('Use page between 1 and 10000 and limit between 1 and 100.');
     }
+    if (severity !== undefined && severity !== 'HIGH' && severity !== 'MEDIUM') {
+      throw new BadRequestException('Invalid incident severity.');
+    }
+    if (rule !== undefined && rule !== 'R001' && rule !== 'R002' && rule !== 'R003') {
+      throw new BadRequestException('Invalid rule.');
+    }
     const items = await this.prisma.incident.findMany({
+      where: { severity, ruleId: rule },
       select: incidentFields,
       orderBy: [{ lastSeenAt: 'desc' }, { id: 'desc' }],
       skip: (page - 1) * limit,
